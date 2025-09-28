@@ -1,0 +1,50 @@
+[
+  {
+    "image_path": "../data/raw/sample_schematic_001.png",
+    "drawing_name": "Test-Schematic-001",
+    "description": "Sample basement plumbing layout for testing",
+    "scale_reference": "1/4\" = 1'-0\"",
+    "annotations": [
+      {
+        "name": "Valve-Test-1",
+        "description": "Test gate valve",
+        "center": [150, 100],
+        "symbol_class": "gate_valve",
+        "bounding_box": [140, 90, 160, 110]
+      },
+      {
+        "name": "Pipe-Test-1",
+        "description": "Test pipe segment",
+        "center": [200, 100],
+        "bounding_box": [180, 95, 220, 105],
+        "attributes": {
+          "nominal_diameter": "2\""
+        }
+      }
+    ]
+  },
+  {
+    "image_path": "../data/raw/sample_schematic_002.png",
+    "drawing_name": "Test-Schematic-002",
+    "description": "Sample floor plan with fixtures",
+    "scale_reference": "1/8\" = 1'-0\"",
+    "annotations": [
+      {
+        "name": "Fixture-Test-1",
+        "description": "Test sink fixture",
+        "center": [300, 200],
+        "symbol_class": "sink",
+        "bounding_box": [290, 190, 310, 210]
+      },
+      {
+        "name": "Junction-Test-1",
+        "description": "Test pipe junction",
+        "center": [350, 200],
+        "bounding_box": [340, 190, 360, 210],
+        "attributes": {
+          "junction_type": "tee"
+        }
+      }
+    ]
+  }
+]

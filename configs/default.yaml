@@ -1,0 +1,80 @@
+# Default configuration for Auto ArcGIS pipeline
+
+project:
+  name: auto-arcgis
+  seed: 42
+  output_dir: "artifacts"
+
+data:
+  catalog_path: "dataset/catalog.json"
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  schema_version: "0.1"
+
+training:
+  device: "cuda"
+  batch_size: 4
+  num_workers: 8
+  epochs: 50
+  learning_rate: 3e-4
+  checkpoint_dir: "artifacts/checkpoints"
+  detector:
+    epochs: 10
+    batch_size: 2
+    learning_rate: 5e-4
+    weight_decay: 0.0005
+    num_workers: 4
+    val_split: 0.2
+
+model:
+  detector:
+    type: "fasterrcnn_resnet50_fpn"
+    checkpoint: null
+    score_threshold: 0.5
+    classes:
+      - gate_valve
+      - pipe
+      - text_note
+    device: "auto"
+  symbol_classifier: null
+  text_detector: null
+  ocr_model: null
+
+pipeline:
+  tiling:
+    enable: true
+    tile_size: [1024, 1024]
+    overlap: 0.1
+  confidence_thresholds:
+    symbol: 0.4
+    text: 0.5
+    geometry: 0.35
+  active_learning:
+    enable: true
+    low_confidence_threshold: 0.2
+  router:
+    text_keywords:
+      - note
+      - legend
+      - description
+  analyzers:
+    symbol:
+      template_dir: null
+      match_threshold: 0.65
+    text:
+      engine: auto
+      ocr_model: null
+      device: auto
+      min_confidence: 0.25
+    geometry:
+      canny_thresholds: [50, 150]
+      hough_threshold: 20
+      min_line_length: 40
+      max_line_gap: 10
+      pixels_per_unit: null
+      confidence_scale: 5.0
+
+arcgis:
+  enable: true
+  feature_dataset: "Plumbing"
+  spatial_reference: "LOCAL"

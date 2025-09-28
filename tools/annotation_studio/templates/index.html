@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Annotation Studio</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+      crossorigin="anonymous"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      body {
+        margin: 0;
+        padding: 0 1.5rem 2rem;
+        background: #f8f9fb;
+        color: #1f2933;
+      }
+      header {
+        padding: 1.5rem 0 1rem;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.75rem;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        gap: 1.5rem;
+        align-items: start;
+      }
+      canvas {
+        width: 100%;
+        border: 1px solid #d0d7de;
+        background: #fff;
+        border-radius: 0.5rem;
+        box-shadow: 0 8px 24px rgba(140, 149, 159, 0.2);
+        cursor: crosshair;
+      }
+      .control-panel, .annotations-panel {
+        background: #fff;
+        padding: 1.25rem;
+        border-radius: 0.75rem;
+        box-shadow: 0 6px 20px rgba(125, 135, 150, 0.15);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 1rem;
+        font-size: 0.95rem;
+      }
+      th, td {
+        border-bottom: 1px solid #e5e7eb;
+        padding: 0.4rem;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        font-weight: 600;
+        color: #475569;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.25rem 0.6rem;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        background: #e0e7ff;
+        color: #3730a3;
+      }
+      footer {
+        margin-top: 2rem;
+        font-size: 0.85rem;
+        color: #64748b;
+      }
+      @media (max-width: 960px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Annotation Studio</h1>
+      <p>Click to set a center point and drag to size a bounding box. Release to describe the feature in the modal.</p>
+    </header>
+
+    {% if message %}
+    <div class="alert alert-danger" role="alert">{{ message }}</div>
+    {% endif %}
+
+    <section class="layout">
+      <div>
+        <div class="control-panel">
+          <label for="drawingSelect" class="form-label">Choose schematic</label>
+          <select id="drawingSelect" class="form-select form-select-sm"></select>
+          <div class="d-flex flex-wrap gap-2 mt-3">
+            <button class="btn btn-primary btn-sm" id="saveBtn">Save JSON</button>
+            <button class="btn btn-outline-secondary btn-sm" id="downloadBtn">Download JSON</button>
+            <button class="btn btn-outline-danger btn-sm" id="resetBtn">Reset annotations</button>
+          </div>
+          <div id="statusMessage" class="alert mt-3 d-none" role="alert"></div>
+          <p class="mt-3 mb-0 text-muted" style="font-size:0.9rem;">
+            Tip: Dragging determines width/height relative to the center point. Hover marker shows the current cursor position.
+          </p>
+        </div>
+        <canvas id="schematicCanvas"></canvas>
+      </div>
+
+      <aside class="annotations-panel">
+        <h2 class="h5 mb-3">Annotations</h2>
+        <div id="annotationMeta" class="text-muted mb-3" style="font-size:0.9rem;"></div>
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Class</th>
+              <th>Center</th>
+              <th>Bounding Box</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="annotationRows"></tbody>
+        </table>
+      </aside>
+    </section>
+
+    <footer>
+      Served by FastAPI · Launch with <code>poetry run uvicorn tools.annotation_studio.main:app --reload</code>
+    </footer>
+
+    <!-- Annotation Modal -->
+    <div class="modal fade" id="annotationModal" tabindex="-1" aria-labelledby="annotationModalLabel" aria-hidden="true">
+      <div class="modal-dialog">
+        <form class="modal-content" id="annotationForm">
+          <div class="modal-header">
+            <h5 class="modal-title" id="annotationModalLabel">Add Annotation</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label for="annotationName" class="form-label">Name</label>
+              <input type="text" class="form-control" id="annotationName" required />
+            </div>
+            <div class="mb-3">
+              <label for="annotationClass" class="form-label">Symbol class</label>
+              <input type="text" class="form-control" id="annotationClass" placeholder="gate_valve" />
+            </div>
+            <div class="mb-3">
+              <label for="annotationDescription" class="form-label">Description</label>
+              <textarea class="form-control" id="annotationDescription" rows="2" placeholder="Optional"></textarea>
+            </div>
+            <div class="small text-muted" id="annotationBoxPreview"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Add Annotation</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-HoA+4mJ08RYsnwwbFxZ7ibJq6hn9EVqD2YZO74tUwvGnGo/cZcA7iN8KKrID1JYp" crossorigin="anonymous"></script>
+    <script>
+      const clone = (value) => (value == null ? value : JSON.parse(JSON.stringify(value)));
+
+      const drawingSelect = document.getElementById('drawingSelect');
+      const canvas = document.getElementById('schematicCanvas');
+      const ctx = canvas.getContext('2d');
+      const annotationRows = document.getElementById('annotationRows');
+      const annotationMeta = document.getElementById('annotationMeta');
+      const resetBtn = document.getElementById('resetBtn');
+      const downloadBtn = document.getElementById('downloadBtn');
+      const saveBtn = document.getElementById('saveBtn');
+      const statusMessage = document.getElementById('statusMessage');
+
+      const annotationModalEl = document.getElementById('annotationModal');
+      const annotationModal = new bootstrap.Modal(annotationModalEl);
+      const annotationForm = document.getElementById('annotationForm');
+      const annotationName = document.getElementById('annotationName');
+      const annotationClass = document.getElementById('annotationClass');
+      const annotationDescription = document.getElementById('annotationDescription');
+      const annotationBoxPreview = document.getElementById('annotationBoxPreview');
+
+      let catalog = [];
+      let activeEntry = null;
+      let annotations = [];
+      let baseImage = null;
+
+      const state = {
+        mousePos: null,
+        isDrawing: false,
+        startPoint: null,
+        draftBox: null,
+        pendingBox: null,
+      };
+
+      function showStatus(message, kind = 'success') {
+        statusMessage.textContent = message;
+        statusMessage.classList.remove('d-none', 'alert-success', 'alert-danger');
+        statusMessage.classList.add(kind === 'success' ? 'alert-success' : 'alert-danger');
+      }
+
+      function clearStatus() {
+        statusMessage.classList.add('d-none');
+        statusMessage.textContent = '';
+      }
+
+      async function loadCatalog() {
+        const response = await fetch('/api/catalog');
+        catalog = await response.json();
+        drawingSelect.innerHTML = '';
+        catalog.forEach((entry, index) => {
+          const option = document.createElement('option');
+          option.value = index;
+          option.textContent = `${entry.drawing_name} (${entry.annotations?.length || 0} existing)`;
+          drawingSelect.appendChild(option);
+        });
+        if (catalog.length) {
+          setActiveEntry(0);
+        }
+      }
+
+      function setActiveEntry(index) {
+        activeEntry = clone(catalog[index]);
+        annotations = clone(activeEntry.annotations || []);
+        annotationMeta.textContent = `${activeEntry.drawing_name} · ${activeEntry.description || 'No description'} · Scale: ${activeEntry.scale_reference || 'n/a'}`;
+        loadImage(activeEntry.image_url);
+        renderAnnotationTable();
+        clearStatus();
+      }
+
+      function loadImage(url) {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          baseImage = img;
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          redrawCanvas();
+        };
+        img.onerror = () => {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = '#fbcfe8';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = '#9d174d';
+          ctx.fillText('Failed to load schematic image', 20, 40);
+        };
+        img.src = url;
+      }
+
+      function redrawCanvas() {
+        if (!baseImage) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(baseImage, 0, 0, canvas.width, canvas.height);
+
+        annotations.forEach((ann, idx) => {
+          if (ann.bounding_box) {
+            const [x1, y1, x2, y2] = ann.bounding_box;
+            ctx.strokeStyle = '#2563eb';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+            ctx.fillStyle = 'rgba(37, 99, 235, 0.12)';
+            ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+          }
+          const [x, y] = ann.center || [0, 0];
+          if (Number.isFinite(x) && Number.isFinite(y)) {
+            ctx.beginPath();
+            ctx.fillStyle = '#ef4444';
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.arc(x, y, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#111827';
+            ctx.font = '12px system-ui';
+            ctx.fillText(`${idx + 1}`, x + 8, y - 8);
+          }
+        });
+
+        if (state.draftBox) {
+          const { x1, y1, x2, y2 } = state.draftBox;
+          ctx.save();
+          ctx.setLineDash([6, 4]);
+          ctx.strokeStyle = '#f97316';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+          ctx.restore();
+        }
+
+        if (state.mousePos) {
+          ctx.beginPath();
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.35)';
+          ctx.arc(state.mousePos.x, state.mousePos.y, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function renderAnnotationTable() {
+        annotationRows.innerHTML = '';
+        annotations.forEach((ann, index) => {
+          const centerText = ann.center ? `[${ann.center.map((v) => v.toFixed(1)).join(', ')}]` : '—';
+          const bboxText = ann.bounding_box ? `[${ann.bounding_box.map((v) => v.toFixed(1)).join(', ')}]` : '—';
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td>${ann.name || `Annotation-${index + 1}`}</td>
+            <td><span class="pill">${ann.symbol_class || 'n/a'}</span></td>
+            <td>${centerText}</td>
+            <td>${bboxText}</td>
+            <td><button data-index="${index}" class="btn btn-link btn-sm text-danger">Remove</button></td>
+          `;
+          row.querySelector('button').addEventListener('click', () => {
+            annotations.splice(index, 1);
+            redrawCanvas();
+            renderAnnotationTable();
+          });
+          annotationRows.appendChild(row);
+        });
+      }
+
+      function toImageCoords(evt) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = baseImage.naturalWidth / canvas.clientWidth;
+        const scaleY = baseImage.naturalHeight / canvas.clientHeight;
+        const x = (evt.clientX - rect.left) * scaleX;
+        const y = (evt.clientY - rect.top) * scaleY;
+        return { x, y };
+      }
+
+      function normaliseBox(start, end) {
+        const x1 = Math.min(start.x, end.x);
+        const y1 = Math.min(start.y, end.y);
+        const x2 = Math.max(start.x, end.x);
+        const y2 = Math.max(start.y, end.y);
+        return {
+          x1,
+          y1,
+          x2,
+          y2,
+          width: x2 - x1,
+          height: y2 - y1,
+        };
+      }
+
+      function updateDraftBox(current) {
+        if (!state.startPoint) return;
+        const dx = current.x - state.startPoint.x;
+        const dy = current.y - state.startPoint.y;
+        const x1 = state.startPoint.x - dx;
+        const y1 = state.startPoint.y - dy;
+        const x2 = state.startPoint.x + dx;
+        const y2 = state.startPoint.y + dy;
+        state.draftBox = normaliseBox({ x: x1, y: y1 }, { x: x2, y: y2 });
+      }
+
+      function openAnnotationModal(box) {
+        state.pendingBox = box;
+        annotationName.value = `Annotation-${annotations.length + 1}`;
+        annotationClass.value = 'gate_valve';
+        annotationDescription.value = '';
+        annotationBoxPreview.textContent = `Bounding box: [${box.x1.toFixed(2)}, ${box.y1.toFixed(2)}, ${box.x2.toFixed(2)}, ${box.y2.toFixed(2)}]`;
+        annotationModal.show();
+      }
+
+      drawingSelect.addEventListener('change', (evt) => {
+        setActiveEntry(Number(evt.target.value));
+      });
+
+      canvas.addEventListener('mousemove', (evt) => {
+        if (!baseImage) return;
+        const coords = toImageCoords(evt);
+        state.mousePos = coords;
+        if (state.isDrawing && state.startPoint) {
+          updateDraftBox(coords);
+        }
+        redrawCanvas();
+      });
+
+      canvas.addEventListener('mousedown', (evt) => {
+        if (!baseImage) return;
+        state.isDrawing = true;
+        state.startPoint = toImageCoords(evt);
+        state.draftBox = {
+          x1: state.startPoint.x,
+          y1: state.startPoint.y,
+          x2: state.startPoint.x,
+          y2: state.startPoint.y,
+          width: 0,
+          height: 0,
+        };
+      });
+
+      function handlePointerUp(evt) {
+        if (!state.isDrawing || !state.startPoint) {
+          return;
+        }
+        const current = toImageCoords(evt);
+        updateDraftBox(current);
+        const box = state.draftBox;
+        state.isDrawing = false;
+        state.startPoint = null;
+        state.draftBox = null;
+        if (!box) return;
+        const minSize = 5;
+        if (box.width < minSize || box.height < minSize) {
+          alert('Bounding box is too small. Please drag a larger region.');
+          return;
+        }
+        openAnnotationModal(box);
+        redrawCanvas();
+      }
+
+      canvas.addEventListener('mouseup', handlePointerUp);
+      canvas.addEventListener('mouseleave', () => {
+        state.mousePos = null;
+        if (state.isDrawing) {
+          state.isDrawing = false;
+          state.startPoint = null;
+          state.draftBox = null;
+        }
+        redrawCanvas();
+      });
+
+      annotationForm.addEventListener('submit', (evt) => {
+        evt.preventDefault();
+        if (!state.pendingBox) return;
+        const box = state.pendingBox;
+        const boundingBox = [box.x1, box.y1, box.x2, box.y2].map((v) => Number(v.toFixed(2)));
+        const center = [
+          Number(((box.x1 + box.x2) / 2).toFixed(2)),
+          Number(((box.y1 + box.y2) / 2).toFixed(2)),
+        ];
+        const annotation = {
+          name: annotationName.value.trim() || `Annotation-${annotations.length + 1}`,
+          description: annotationDescription.value.trim() || null,
+          symbol_class: annotationClass.value.trim() || null,
+          center,
+          bounding_box: boundingBox,
+        };
+        annotations.push(annotation);
+        state.pendingBox = null;
+        annotationModal.hide();
+        redrawCanvas();
+        renderAnnotationTable();
+      });
+
+      annotationModalEl.addEventListener('hidden.bs.modal', () => {
+        state.pendingBox = null;
+        redrawCanvas();
+      });
+
+      resetBtn.addEventListener('click', () => {
+        if (!confirm('Clear all annotations for this schematic?')) return;
+        annotations = [];
+        redrawCanvas();
+        renderAnnotationTable();
+      });
+
+      downloadBtn.addEventListener('click', () => {
+        if (!activeEntry) return;
+        const exportEntry = clone(activeEntry);
+        exportEntry.annotations = annotations.map((ann) => clone(ann));
+        const blob = new Blob([JSON.stringify([exportEntry], null, 2)], { type: 'application/json' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `${activeEntry.drawing_name.replace(/\s+/g, '_')}_annotations.json`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+      });
+
+      saveBtn.addEventListener('click', async () => {
+        if (!activeEntry) return;
+        const payload = {
+          drawing_name: activeEntry.drawing_name,
+          annotations: annotations.map((ann) => clone(ann)),
+        };
+        try {
+          const response = await fetch('/api/catalog/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (!response.ok) {
+            const detail = await response.json().catch(() => ({}));
+            throw new Error(detail.detail || 'Failed to save catalog.');
+          }
+          showStatus('Annotations saved to catalog.json');
+          const selectedIndex = Number(drawingSelect.value);
+          catalog[selectedIndex].annotations = clone(annotations);
+          activeEntry.annotations = clone(annotations);
+        } catch (error) {
+          showStatus(error.message || 'Save failed', 'error');
+        }
+      });
+
+      loadCatalog().catch((error) => {
+        console.error('Failed to load catalog', error);
+        annotationMeta.textContent = 'Unable to load catalog data. Check console for details.';
+      });
+    </script>
+  </body>
+</html>

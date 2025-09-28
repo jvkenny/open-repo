@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>QA Review Console</title>
+    <style>
+      :root {
+        font-family: "Roboto", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #0f172a;
+        color: #e2e8f0;
+      }
+      body {
+        margin: 0;
+        padding: 2rem;
+        min-height: 100vh;
+        background: radial-gradient(circle at top, rgba(59,130,246,0.25), rgba(15,23,42,1) 45%);
+      }
+      header {
+        margin-bottom: 1.5rem;
+      }
+      h1 {
+        margin: 0;
+        font-size: 2.2rem;
+      }
+      p {
+        color: #cbd5f5;
+      }
+      .grid {
+        display: grid;
+        gap: 1rem;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        margin-top: 1.5rem;
+      }
+      .panel {
+        background: rgba(15, 23, 42, 0.8);
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        border-radius: 1rem;
+        padding: 1.25rem;
+        backdrop-filter: blur(14px);
+        box-shadow: 0 20px 45px rgba(15, 23, 42, 0.45);
+      }
+      .panel h2 {
+        margin: 0 0 0.5rem;
+        font-size: 1.15rem;
+      }
+      .meta {
+        font-size: 0.9rem;
+        color: #94a3b8;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.25rem 0.55rem;
+        border-radius: 999px;
+        background: rgba(96, 165, 250, 0.15);
+        color: #dbeafe;
+        font-size: 0.75rem;
+        margin: 0.15rem;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.85rem;
+        margin-top: 0.75rem;
+      }
+      th, td {
+        padding: 0.45rem 0.5rem;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+        text-align: left;
+      }
+      th {
+        color: #cbd5f5;
+        font-weight: 600;
+      }
+      tbody tr:last-child td {
+        border-bottom: none;
+      }
+      footer {
+        margin-top: 2rem;
+        font-size: 0.85rem;
+        text-align: center;
+        color: #94a3b8;
+      }
+      .message {
+        padding: 1rem;
+        border-radius: 0.75rem;
+        background: rgba(248, 113, 113, 0.15);
+        border: 1px solid rgba(248, 113, 113, 0.3);
+        color: #fecaca;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>QA Review Console</h1>
+      <p>Inspect exported GeoJSON features, review category coverage, and drill into per-feature metadata.</p>
+      {% if message %}
+      <div class="message">{{ message }}</div>
+      {% endif %}
+    </header>
+
+    <section class="grid">
+      {% for export in exports %}
+      <article class="panel">
+        <h2>{{ export.file_name }}</h2>
+        <div class="meta">{{ export.feature_count }} features detected</div>
+        <div>
+          {% for category, count in export.categories.items() %}
+            <span class="badge">{{ category }} · {{ count }}</span>
+          {% endfor %}
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Confidence</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for feature in export.features %}
+              {% set props = feature.properties %}
+              <tr>
+                <td>{{ props.category or 'unknown' }}</td>
+                <td>{{ '{:.2f}'.format(props.confidence or 0) }}</td>
+                <td>{{ props.text or props.type or '—' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </article>
+      {% else %}
+      <div class="panel">
+        <p>No GeoJSON exports available. Run the pipeline to generate inference results.</p>
+      </div>
+      {% endfor %}
+    </section>
+
+    <footer>
+      REST endpoints: <code>/api/exports</code> & <code>/api/exports/&lt;file&gt;</code> · Launch with <code>poetry run uvicorn tools.qa_review_console.main:app --reload</code>
+    </footer>
+  </body>
+</html>
