@@ -97,7 +97,7 @@ def train_one_epoch(detector: TorchVisionDetector, loader: DataLoader, optimizer
 
 
 def evaluate(detector: TorchVisionDetector, loader: DataLoader) -> float:
-    detector.model.eval()
+    detector.model.train()  # Need to be in training mode to get losses
     total_loss = 0.0
     batches = 0
     with torch.no_grad():
@@ -119,6 +119,7 @@ def evaluate(detector: TorchVisionDetector, loader: DataLoader) -> float:
             losses = sum(loss for loss in loss_dict.values())
             total_loss += float(losses.detach().cpu().item())
             batches += 1
+    detector.model.eval()  # Return to eval mode
     return total_loss / max(batches, 1)
 
 
@@ -153,8 +154,8 @@ def main() -> None:
     batch_size = args.batch_size or training_cfg.get("batch_size", 2)
     num_workers = training_cfg.get("num_workers", 4)
     val_split = float(training_cfg.get("val_split", 0.2))
-    learning_rate = training_cfg.get("learning_rate", 5e-4)
-    weight_decay = training_cfg.get("weight_decay", 5e-4)
+    learning_rate = float(training_cfg.get("learning_rate", 5e-4))
+    weight_decay = float(training_cfg.get("weight_decay", 5e-4))
 
     train_loader, val_loader = make_dataloaders(
         dataset,

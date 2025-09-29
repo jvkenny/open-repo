@@ -56,7 +56,8 @@ This creates sample schematics and a basic catalog for testing the tools.
 ### 2. Launch Annotation Studio
 
 ```bash
-make annotation
+make tool-annotator
+# or use the short alias: make a
 # or manually: poetry run uvicorn tools.annotation_studio.main:app --host 0.0.0.0 --port 8081 --reload
 ```
 
@@ -66,7 +67,32 @@ Open `http://localhost:8081` to start annotating schematics with an intuitive dr
 
 1. Prepare a catalog JSON (see `dataset/catalog.sample.json`) with bounding boxes for detectable symbols.
 2. Adjust detector hyperparameters in `configs/default.yaml` under `model.detector` and `training.detector`.
-3. Run the training script:
+3. Train the detector:
+
+### Using Makefile (Recommended)
+
+```bash
+# Basic training with default settings
+make train-detector
+
+# Training with custom parameters
+make train-detector EPOCHS=50 BATCH_SIZE=4
+
+# Training with custom paths and settings
+make train-detector CONFIG=my_config.yaml CATALOG=my_catalog.json OUTPUT=my_model.pt EPOCHS=20
+
+# Use the short alias
+make train EPOCHS=10
+```
+
+Available training parameters:
+- `CONFIG` - Configuration file path (default: `configs/default.yaml`)
+- `CATALOG` - Dataset catalog path (default: `dataset/catalog.json`)
+- `OUTPUT` - Output checkpoint path (default: `artifacts/checkpoints/detector.pt`)
+- `EPOCHS` - Number of training epochs
+- `BATCH_SIZE` - Training batch size
+
+### Manual Command
 
 ```bash
 poetry run python scripts/train_detector.py --catalog dataset/catalog.json --output artifacts/checkpoints/detector.pt
@@ -106,10 +132,19 @@ make tool-annotator     # Annotation Studio (port 8081)
 make tool-data-explorer # Dataset Explorer (port 8082) 
 make tool-qa-reviewer   # QA Review Console (port 8083)
 
+# Short aliases
+make a                  # Annotation Studio (short for tool-annotator)
+make qa                 # QA Review Console (short for tool-qa-reviewer)
+make de                 # Dataset Explorer (short for tool-data-explorer)
+
 # Launch all tools simultaneously
 make all-tools
 
-# View all available targets
+# Train the detector
+make train-detector     # Train with default settings
+make train EPOCHS=10    # Train with custom epochs
+
+# View all available targets and options
 make help
 ```
 
