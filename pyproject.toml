@@ -2,7 +2,7 @@
 name = "auto-arcgis"
 version = "0.1.0"
 description = "Pipeline for digitizing underground plumbing schematics into ArcGIS datasets."
-authors = ["Alex <alex@example.com>"]
+authors = ["John Kenny <https://github.com/jvkenny>", "Alex Bennett <https://github.com/alexbennett>"]
 readme = "README.md"
 packages = [{ include = "auto_arcgis", from = "src" }]
 
@@ -24,6 +24,8 @@ mlflow = "^2.11"
 scikit-learn = "^1.4"
 rich = "^13.7"
 tqdm = "^4.66"
+fastapi = "^0.110"
+uvicorn = "^0.29"
 
 [tool.poetry.group.dev.dependencies]
 black = "^24.3"
