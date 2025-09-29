@@ -16,3 +16,4 @@ mlruns/
 .DS_Store
 .conda-env/
 .coverage
+dataset/catalog.json
