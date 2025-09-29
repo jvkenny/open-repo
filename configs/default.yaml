@@ -29,7 +29,7 @@ training:
 model:
   detector:
     type: "fasterrcnn_resnet50_fpn"
-    checkpoint: null
+    checkpoint: "artifacts/checkpoints/detector.pt"
     score_threshold: 0.5
     classes:
       - gate_valve

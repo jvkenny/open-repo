@@ -1,4 +1,4 @@
-.PHONY: help annotation dataset qa qa-review tools train train-detector
+.PHONY: help annotation dataset qa qa-review tools train train-detector detection
 
 UVICORN=poetry run uvicorn
 PYTHON=poetry run python
@@ -16,6 +16,7 @@ help:
 	@echo "  make tool-annotator      # Launch Annotation Studio on port 8081"
 	@echo "  make tool-data-explorer  # Launch Dataset Explorer on port 8082"
 	@echo "  make tool-qa-reviewer    # Launch QA Review Console on port 8083"
+	@echo "  make tool-detection      # Launch Detection Viewer on port 8084"
 	@echo "  make all-tools           # Launch all tools simultaneously"
 	@echo "  make train-detector      # Train the first-layer detector"
 	@echo ""
@@ -39,11 +40,16 @@ de: tool-data-explorer
 tool-data-explorer:
 	$(UVICORN) tools.dataset_explorer.main:app --host $(HOST) --port 8082 --reload
 
+detection: tool-detection
+tool-detection:
+	$(UVICORN) tools.detection_viewer.main:app --host $(HOST) --port 8084 --reload
+
 # Launch all tools; each stays attached to the terminal. Use Ctrl+C to stop all.
 all-tools:
 	$(UVICORN) tools.annotation_studio.main:app --host $(HOST) --port 8081 --reload & \
 	$(UVICORN) tools.dataset_explorer.main:app --host $(HOST) --port 8082 --reload & \
 	$(UVICORN) tools.qa_review_console.main:app --host $(HOST) --port 8083 --reload & \
+	$(UVICORN) tools.detection_viewer.main:app --host $(HOST) --port 8084 --reload & \
 	wait
 
 # Training targets
