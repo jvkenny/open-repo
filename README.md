@@ -102,12 +102,12 @@ The project includes three web-based tools for dataset creation, exploration, an
 
 ```bash
 # Launch individual tools
-make annotation    # Annotation Studio (port 8081)
-make dataset      # Dataset Explorer (port 8082) 
-make qa           # QA Review Console (port 8083)
+make tool-annotator     # Annotation Studio (port 8081)
+make tool-data-explorer # Dataset Explorer (port 8082) 
+make tool-qa-reviewer   # QA Review Console (port 8083)
 
 # Launch all tools simultaneously
-make tools
+make all-tools
 
 # View all available targets
 make help
